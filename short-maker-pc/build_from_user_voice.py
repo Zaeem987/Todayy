@@ -2,13 +2,15 @@ import os
 """python3 build_from_user_voice.py <dir with clean-01..14.wav + timings.json>"""
 import sys, json, numpy as np, soundfile as sf
 B=os.environ.get('SM_BUILD', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'build')) + os.sep; D=sys.argv[1].rstrip('/')+'/'
-caps=["Gold just RIPPED back above 3,600!","Up over 2% today... and SILVER jumped 6%!","Two days ago, it hit a 15-month LOW.",
-"So was that breakdown a FAKE-out after all?","Yesterday we asked: REAL or FAKE? Price is voting FAKE... for now!",
-"Tech stocks BOUNCED back, and gold BOUNCED right with them.","But rates did NOT change. A December FED HIKE is still fully priced.",
-"And today is a HALF DAY. Thin trading can FAKE any move!","So our RULE still stands: a bounce is NOT confirmation!",
-"BULL test: a close above 3,742. BEAR test: losing 3,567.","Wait for the 15-minute close... then the retest.",
-"Full weekly outlook this Sunday. Hit SUBSCRIBE and LIKE so you don't miss it!","Now comment one word: REAL or FAKE. Agree with me, or see it differently? Tell me why!","Education only. Not financial advice."]
-scenes=['hook','hook','low','ask','ask','why','why','holiday','notconf','levels','rule','cta','cta','cta']
+caps=["Gold just JUMPED over 4% in one week!","It even POPPED higher this morning... then FADED.",
+"But zoom out. November is still DOWN over 5%.","That would be the THIRD RED month in a row!",
+"So is this a real REVERSAL... or just a BOUNCE in a downtrend?","Gold is still about 19% below its September HIGH.",
+"And the FED is still expected to HIKE on December 9th.","This FRIDAY, the JOBS report could decide the next move.",
+"Our RULE has not changed: a bounce is NOT confirmation!","BULL test: a close above 3,742. BEAR test: losing 3,567.",
+"Wait for the 15-minute close... then the retest.","Hit SUBSCRIBE and LIKE, and SHARE this with a friend who watches gold!",
+"Now comment one word: REVERSAL or BOUNCE. Agree with me, or see it differently? Tell me why!",
+"This video is for EDUCATION only. It is NOT financial ADVICE."]
+scenes=['hook','hook','low','low','ask','why','why','holiday','notconf','levels','rule','cta','cta','cta']
 gap={"hook":0.12,"low":0.18,"ask":0.22,"why":0.2,"notconf":0.22,"holiday":0.22,"levels":0.22,"rule":0.25,"cta":0.3}
 T=json.load(open(D+'timings.json'))
 T=T if isinstance(T,list) else T.get('clips',T)

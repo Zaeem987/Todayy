@@ -6,18 +6,20 @@ from multiprocessing import Pool
 B = os.environ.get('SM_BUILD', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'build')) + os.sep
 W, H, FPS = 1080, 1920, 30
 M = json.load(open(B + 'voice.json'))
-T_END = M[-1]['end'] + 1.4
+T_END = M[-1]['end'] + 2.0
 NF = int(T_END * FPS)
 
 # ---------------- data ----------------
 C = [list(map(float, c.split())) for c in open(B + 'gc_4h.txt').read().strip().split('|')]
 O = np.array([c[0] for c in C]); Hh = np.array([c[1] for c in C]); L = np.array([c[2] for c in C]); Cl = np.array([c[3] for c in C])
-# DAILY GC=F candles 26 Oct .. 27 Nov 2026 (Yahoo; last = Thu/Fri holiday session, live at 09:25 UTC)
-LOW_I = int(np.argmin(L))   # Wed 25 Nov low
+# DAILY GC=F candles 31 Aug .. 30 Nov 2026 (Yahoo; last = Mon 30 Nov, live at ~10:30 UTC)
+LOW_I = int(np.argmin(L))   # Wed 25 Nov low (15-month low)
 NC = len(C)
 TODAY = NC - 1
-BASIS = 28           # Feb futures minus spot on 27 Nov (3678 vs 3650) -> spot levels drawn on futures chart
-I0 = 8
+BASIS = 12           # futures minus spot on 30 Nov (~3,680 vs ~3,668) -> spot levels drawn on futures chart
+I0 = 50
+MONTHS = [(1, 'SEP'), (22, 'OCT'), (44, 'NOV')]
+MONTH_PCT = [('SEP', '-6.6%'), ('OCT', '-6.9%'), ('NOV', '-5.6%')]
 
 # ---------------- fonts ----------------
 def mont(sz, wt='Black'):
@@ -89,7 +91,8 @@ cues += [('riser', 0.3), ('ding', HOOK2 + 0.2), ('neg', SC['low'] + 0.3), ('pop'
          ('pop', SC['ask'] + 0.6), ('impact', M[4]['start'] + 1.2), ('pop', SC['why'] + 0.5), ('pop', SC['why'] + 2.0), ('neg', M[6]['start'] + 0.3),
          ('pop', SC['holiday'] + 0.5), ('impact', SC['notconf'] + 1.0), ('impact', SC['levels'] + 0.05),
          ('impact', SC['levels'] + (SC_END['levels'] - SC['levels']) / 2), ('pop', SC['rule'] + 0.4), ('ding', SC['rule'] + 1.7),
-         ('impact', SC['cta'] + 0.1), ('ding', M[11]['start'] + 1.0), ('pop', M[12]['start'])]
+         ('impact', SC['cta'] + 0.1), ('ding', M[11]['start'] + 1.0), ('pop', M[12]['start']),
+         ('neg', M[1]['start'] + 1.3), ('impact', M[3]['start'] + 0.1), ('impact', M[3]['start'] + 1.4), ('ding', M[13]['start'])]
 for k in range(12):
     cues.append(('tick', SC['hook'] + 0.3 + k * 0.06))
 json.dump(cues, open(B + 'cues.json', 'w'))
@@ -258,7 +261,7 @@ def header(d, t):
     d.text((140, 50), 'GOLD-IQ-AI', font=f, fill=WHITE + (255,))
     d.text((141, 94), '@GoldIQAI', font=F('SemiBold', 24), fill=(255, 205, 80, 210))
     f2 = F('ExtraBold', 30)
-    s = 'XAUUSD · 27 NOV'
+    s = 'XAUUSD · 30 NOV'
     tw, th, oy = text_size(d, s, f2)
     rrect(d, (W - 60 - tw - 40, 58, W - 60, 114), 28, fill=(255, 255, 255, 30), outline=GOLD + (200,), width=2)
     d.text((W - 60 - tw - 20, 86 - oy - th / 2), s, font=f2, fill=GOLD + (255,))
@@ -296,10 +299,10 @@ def captions(img, t):
         for i, (sz, active), ww0 in zip(ln, sizes, ws):
             wd = ch[i]
             col = YEL if active else WHITE
-            hot = any(k in wd['w'].upper() for k in ('NOT', 'FED', 'HIKE', 'RULE', 'HALF', 'DAY.', 'SILVER', 'SUBSCRIBE', 'LIKE'))
+            hot = any(k in wd['w'].upper() for k in ('NOT', 'FED', 'HIKE', 'RULE', 'JOBS', 'FRIDAY', 'SUBSCRIBE', 'LIKE', 'SHARE', 'EDUCATION', 'ADVICE'))
             if hot and not active: col = (255, 230, 150)
-            if any(k in wd['w'].upper() for k in ('REAL', 'BULL', 'RIPPED', 'BOUNCED')): col = GRN if active else (150, 255, 190)
-            if any(k in wd['w'].upper() for k in ('FAKE', 'LOW', 'BEAR')): col = RED if active else (255, 160, 160)
+            if any(k in wd['w'].upper() for k in ('REVERSAL', 'BULL', 'JUMPED', 'POPPED')): col = GRN if active else (150, 255, 190)
+            if any(k in wd['w'].upper() for k in ('FADED', 'DOWN', 'RED', 'BEAR', 'THIRD', 'BOUNCE')): col = RED if active else (255, 160, 160)
             ff = F('Black', sz)
             ww, hh, oy = text_size(d, words[i], ff)
             yy = y + li * 105 + (82 - hh) / 2
@@ -371,97 +374,118 @@ def frame(fi):
     shake = (0, 0); zoom = 1.0
     d = ImageDraw.Draw(lay)
 
-    LV36 = ('line', 3600 + BASIS, GOLD, '3,600', 1.0)
+    LV_HI = ('line', 4540, GOLD, 'SEP HIGH 4,540', 1.0)
     if sc == 'hook':
         i0 = I0; i1 = NC + 2
         pmin, pmax = view_range(i0, NC, 0.12)
-        n_vis = lerp(TODAY - 0.0, NC, ease((ts - 0.15) / 1.4))
-        X, Y = draw_chart(lay, n_vis, i0, i1, pmin, pmax, box=HB, levels=[LV36], glow_last=False)
+        n_vis = lerp(I0 + 2, NC, ease((ts - 0.1) / 1.6))
+        X, Y = draw_chart(lay, n_vis, i0, i1, pmin, pmax, box=HB, glow_last=False)
         d = ImageDraw.Draw(lay)
         a1 = ease(ts / 0.25)
         if t < M[1]['start']:
-            draw_text_c(d, W / 2, 960, 'TODAY', F('Black', 56), GOLD + (int(255 * a1),), stroke=4)
+            draw_text_c(d, W / 2, 960, 'LAST WEEK', F('Black', 56), GOLD + (int(255 * a1),), stroke=4)
             f = F('anton', int(130 * (1.4 - 0.4 * a1)))
-            draw_text_c(d, W / 2, 1050, 'BACK ABOVE 3,600!', f, (255, 255, 255, int(255 * a1)), stroke=8)
+            draw_text_c(d, W / 2, 1050, '+4% IN ONE WEEK!', f, (255, 255, 255, int(255 * a1)), stroke=8)
+            # bracket over last week's candles
+            if n_vis >= LOW_I + 1:
+                ba = ease((ts - 1.0) / 0.3)
+                xa, xb = X(LOW_I - 3) - 14, X(TODAY - 1) + 14
+                yb = Y(Hh[LOW_I - 3:TODAY].max()) - 30
+                d.line([(xa, yb + 24), (xa, yb), (xb, yb), (xb, yb + 24)], fill=GRN + (int(255 * ba),), width=6)
         else:
             k = t - M[1]['start']
             sc2 = 1.6 - 0.6 * ease(k / 0.18)
-            draw_text_c(d, W / 2, 960, 'GOLD FUTURES · DAILY', F('Black', 50), GOLD + (255,), stroke=4)
-            banner(d, W / 2, 1050, '+2.3% TODAY', GRN, min(1, k / 0.15), fsz=int(120 * sc2))
-            if k > 1.6:
-                banner(d, W / 2, 1230, 'SILVER +6%', (200, 205, 215), min(1, (k - 1.6) / 0.15), fsz=70)
-        if n_vis >= NC - 0.05:
+            draw_text_c(d, W / 2, 960, 'TODAY · GOLD FUTURES · DAILY', F('Black', 46), GOLD + (255,), stroke=4)
+            banner(d, W / 2, 1050, 'POPPED...', GRN, min(1, k / 0.15), fsz=int(110 * sc2))
+            if k > 1.3:
+                banner(d, W / 2, 1230, '...THEN FADED', RED, min(1, (k - 1.3) / 0.15), fsz=90, tc=(255, 255, 255))
             cx, cy = X(TODAY), Y(Hh[TODAY])
             rr = 40 + 6 * math.sin(t * 8)
-            d.ellipse((cx - rr, cy - rr - 20, cx + rr, cy + rr - 20), outline=GRN + (255,), width=6)
+            d.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), outline=YEL + (255,), width=6)
         if t < 0.5: shake = (int(14 * math.sin(t * 80) * (0.5 - t) / 0.5), 0)
     elif sc == 'low':
-        i0 = I0; i1 = NC + 2
-        pmin, pmax = view_range(i0, NC, 0.12)
-        X, Y = draw_chart(lay, NC, i0, i1, pmin, pmax, levels=[LV36], glow_last=False)
+        z = ease((ts - 0.2) / 1.3)
+        i0 = int(round(lerp(I0, 0, z))); i1 = NC + 2
+        lo0, hi0 = view_range(I0, NC, 0.12); lo1, hi1 = view_range(0, NC, 0.08)
+        pmin, pmax = lerp(lo0, lo1, z), lerp(hi0, hi1, z)
+        X, Y = draw_chart(lay, NC, i0, i1, pmin, pmax, levels=[LV_HI] if z > 0.95 else [], glow_last=False)
         d = ImageDraw.Draw(lay)
-        ba = ease(ts / 0.4)
-        cx, cy = X(LOW_I), Y(L[LOW_I])
-        rr = 55 + 6 * math.sin(t * 8)
-        d.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), outline=RED + (int(255 * ba),), width=7)
-        banner(d, W / 2, 200, '15-MONTH LOW', RED, ts / 0.3, fsz=96, tc=(255, 255, 255))
-        draw_text_c(d, cx, cy + 80, '2 DAYS AGO', F('Black', 44), (255, 255, 255, int(255 * ba)), stroke=4)
-        zoom = 1 + 0.04 * ts / dur
+        t4 = M[3]['start'] - SC['low']
+        if ts < 1.2:
+            draw_text_c(d, W / 2, 210, 'ZOOM OUT...', F('anton', 110), (255, 255, 255, 255), stroke=7)
+        elif ts < t4 + 1.4:
+            banner(d, W / 2, 200, 'NOVEMBER: STILL RED', RED, (ts - 1.2) / 0.3, fsz=90, tc=(255, 255, 255))
+        else:
+            banner(d, W / 2, 200, '3 RED MONTHS IN A ROW?', YEL, (ts - t4 - 1.4) / 0.3, fsz=84)
+        if z > 0.95:
+            for mi, lab in MONTHS:
+                xx = X(mi) - (X(1) - X(0)) / 2
+                for yy in range(CH[1], CH[3], 22): d.line([(xx, yy), (xx, yy + 10)], fill=(255, 255, 255, 70), width=2)
+                d.text((xx + 12, CH[3] - 50), lab, font=F('ExtraBold', 30), fill=(255, 255, 255, 170))
+        t4 = M[3]['start'] - SC['low']
+        if ts > t4:
+            for k, (lab, pct) in enumerate(MONTH_PCT):
+                pa = back((ts - t4 - k * 0.35) / 0.3)
+                if pa <= 0.02: continue
+                cx = 200 + k * 340; cy = 1265
+                w2, h2 = 150 * pa, 95 * pa
+                rrect(d, (cx - w2, cy - h2, cx + w2, cy + h2), 22, fill=RED + (255,), outline=WHITE + (255,), width=4)
+                if pa > 0.6:
+                    draw_text_c(d, cx, cy - 78, lab + ' ▼' if False else lab, F('anton', 64), (255, 255, 255, 255))
+                    draw_text_c(d, cx, cy + 4, pct, F('Black', 52), (255, 255, 255, 255))
     elif sc == 'ask':
-        pmin, pmax = view_range(I0, NC, 0.12)
-        draw_chart(lay, NC, I0, NC + 2, pmin, pmax, dim=True, glow_last=False)
+        pmin, pmax = view_range(0, NC, 0.08)
+        X, Y = draw_chart(lay, NC, 0, NC + 2, pmin, pmax, dim=True, glow_last=False)
         d = ImageDraw.Draw(lay)
+        # downtrend arrow drawn over the zoomed-out chart
+        pr = ease((ts - 0.2) / 0.8)
+        if pr > 0:
+            ax, ay = X(3), Y(Hh[3]) - 20; bx, by = X(LOW_I), Y(L[LOW_I]) + 20
+            ex, ey = ax + (bx - ax) * pr, ay + (by - ay) * pr
+            d.line([(ax, ay), (ex, ey)], fill=RED + (200,), width=10)
         a = back(ts / 0.35)
-        t5 = M[4]['start'] - SC['ask']
-        vote = ease((ts - t5 - 1.3) / 0.3) if ts > t5 + 1.3 else 0
-        draw_text_c(d, W / 2, 400, 'THE BREAKDOWN WAS...', F('anton', 96), (255, 255, 255, 255), stroke=7)
-        for k, (s_, col) in enumerate([('REAL', GRN), ('FAKE', RED)]):
+        draw_text_c(d, W / 2, 400, 'IS THIS A...', F('anton', 96), (255, 255, 255, 255), stroke=7)
+        for k, (s_, col) in enumerate([('REVERSAL', GRN), ('BOUNCE', RED)]):
             cx = W / 4 + k * W / 2
             pulse = 1 + 0.05 * math.sin(ts * 9 + k * 3)
-            grow = (1 + 0.18 * vote) if k == 1 else (1 - 0.25 * vote)
-            w2 = 210 * a * pulse * grow; h2 = 110 * a * pulse * grow
-            cc = col if (k == 1 or vote < 0.5) else (70, 90, 80)
+            w2 = 225 * a * pulse; h2 = 110 * a * pulse
             if w2 > 5:
-                rrect(d, (cx - w2, 760 - h2, cx + w2, 760 + h2), 30, fill=cc + (255,))
-                if a > 0.6: draw_text_c(d, cx, 760 - 62, s_, F('anton', int(110 * grow)), (0, 0, 0, 255) if k == 0 else (255, 255, 255, 255))
-        if vote > 0:
-            draw_text_c(d, W / 2, 960, 'PRICE IS VOTING FAKE', F('anton', 84), GOLD + (int(255 * vote),), stroke=6)
-            draw_text_c(d, W / 2, 1080, '...FOR NOW', F('Black', 56), (255, 255, 255, int(255 * vote)), stroke=4)
-        else:
-            draw_text_c(d, W / 2, 920, '?', F('anton', 160), GOLD + (255,), stroke=6)
+                rrect(d, (cx - w2, 760 - h2, cx + w2, 760 + h2), 30, fill=col + (255,))
+                if a > 0.6: draw_text_c(d, cx, 760 - 50, s_, F('anton', 88), (0, 0, 0, 255) if k == 0 else (255, 255, 255, 255))
+        draw_text_c(d, W / 2, 920, '?', F('anton', 160), GOLD + (255,), stroke=6)
     elif sc == 'why':
-        pmin, pmax = view_range(I0, NC, 0.12)
-        draw_chart(lay, NC, I0, NC + 2, pmin, pmax, dim=True, glow_last=False)
+        pmin, pmax = view_range(0, NC, 0.08)
+        draw_chart(lay, NC, 0, NC + 2, pmin, pmax, dim=True, glow_last=False)
         d = ImageDraw.Draw(lay)
-        draw_text_c(d, W / 2, 360, 'WHY IT BOUNCED', F('anton', 110), GOLD + (255,), stroke=6)
-        card(d, (70, 560, 1010, 760), 'TECH STOCKS BOUNCED', 'Nasdaq futures +2.9% overnight', GRN, (ts - 0.3) / 0.4, icon_arrow_up)
-        card(d, (70, 800, 1010, 1000), 'GOLD BOUNCED TOO', 'Back above 3,600', GOLD, (ts - 1.8) / 0.4, icon_arrow_up)
+        draw_text_c(d, W / 2, 360, 'THE BIG PICTURE', F('anton', 110), GOLD + (255,), stroke=6)
+        card(d, (70, 560, 1010, 760), '~19% BELOW SEPT HIGH', 'Futures: 4,540 (3 Sep) vs ~3,680 now', RED, (ts - 0.3) / 0.4, icon_arrow_dn)
         t7 = M[6]['start'] - SC['why']
-        card(d, (70, 1040, 1010, 1240), 'FED HIKE: STILL PRICED', 'December hike ~99% (8-9 Dec)', RED, (ts - t7 - 0.9) / 0.4, icon_bank)
-        if t7 - 0.1 < ts < t7 + 1.0:
-            banner(d, W / 2, 1280, 'RATES: NO CHANGE', RED, (ts - t7 + 0.1) / 0.2, fsz=72, tc=(255, 255, 255))
+        card(d, (70, 800, 1010, 1000), 'FED: HIKE EXPECTED', 'Decision 9 Dec · ~92-99% priced', RED, (ts - t7 - 0.2) / 0.4, icon_bank)
+        card(d, (70, 1040, 1010, 1240), 'DOLLAR NEAR 20-MO HIGH', 'Higher rates + strong dollar', GOLD, (ts - t7 - 1.4) / 0.4, icon_dollar)
     elif sc == 'holiday':
         a = ease(ts / 0.3)
-        draw_text_c(d, W / 2, 330, 'HALF DAY', F('anton', 170), GOLD + (int(255 * a),), stroke=8)
-        banner(d, W / 2, 560, 'US CLOSES 1 PM ET', RED, (ts - 0.4) / 0.3, fsz=80, tc=(255, 255, 255))
-        # clock
-        ca = ease((ts - 0.6) / 0.3)
-        if ca > 0:
-            d.ellipse((W / 2 - 90, 720, W / 2 + 90, 900), outline=WHITE + (int(255 * ca),), width=8)
-            d.line([(W / 2, 810), (W / 2, 740)], fill=WHITE + (int(255 * ca),), width=8)
-            d.line([(W / 2, 810), (W / 2 + 40, 790)], fill=GOLD + (int(255 * ca),), width=8)
-        for k in range(14):
-            hgt = (40 + 200 * abs(math.sin(k * 1.7))) * (0.25 if k > 6 else 1.0)
-            pa = ease((ts - 0.8 - k * 0.06) / 0.3)
-            x0 = 110 + k * 62
-            d.rectangle((x0, 1180 - hgt * pa, x0 + 44, 1180), fill=(GOLD if k <= 6 else (120, 120, 140)) + (255,))
-        if ts > 1.6:
-            b = ease((ts - 1.6) / 0.3)
-            draw_text_c(d, W / 2, 1220, 'THIN TRADING = FAKE MOVES', F('Black', 58), (255, 255, 255, int(255 * b)), stroke=4)
+        draw_text_c(d, W / 2, 300, 'WATCH THIS', F('anton', 150), GOLD + (int(255 * a),), stroke=8)
+        for k, (day, num, mon, what, col) in enumerate([('FRI', '4', 'DEC', 'US JOBS REPORT', YEL), ('WED', '9', 'DEC', 'FED DECISION', RED)]):
+            pa = back((ts - 0.4 - k * 0.7) / 0.35)
+            if pa <= 0.02: continue
+            x0 = 90 + k * 470; y0 = 560; x1 = x0 + 430; y1 = 1080
+            cx = (x0 + x1) / 2
+            s = pa
+            bx = (cx - (x1 - x0) / 2 * s, y0, cx + (x1 - x0) / 2 * s, y0 + (y1 - y0) * s)
+            rrect(d, bx, 26, fill=(245, 245, 250, 255))
+            d.rounded_rectangle((bx[0], bx[1], bx[2], bx[1] + 110 * s), 26, fill=col + (255,))
+            if pa > 0.7:
+                draw_text_c(d, cx, y0 + 22, day + ' · ' + mon, F('anton', 62), (0, 0, 0, 255) if col == YEL else (255, 255, 255, 255))
+                draw_text_c(d, cx, y0 + 140, num, F('anton', 230), (20, 20, 30, 255))
+                draw_text_c(d, cx, y0 + 420, what, F('Black', 40), (20, 20, 30, 255))
+        if ts > 1.8:
+            b = ease((ts - 1.8) / 0.3)
+            draw_text_c(d, W / 2, 1150, 'THE JOBS DATA', F('Black', 58), (255, 255, 255, int(255 * b)), stroke=4)
+            draw_text_c(d, W / 2, 1225, 'COULD DECIDE THE NEXT MOVE', F('Black', 52), GOLD + (int(255 * b),), stroke=4)
     elif sc == 'notconf':
         i0 = I0; i1 = NC + 2
         pmin, pmax = view_range(i0, NC, 0.12)
-        X, Y = draw_chart(lay, NC, i0, i1, pmin, pmax, levels=[LV36], glow_last=False)
+        X, Y = draw_chart(lay, NC, i0, i1, pmin, pmax, glow_last=False)
         d = ImageDraw.Draw(lay)
         banner(d, W / 2, 200, 'A BOUNCE IS NOT CONFIRMATION', GOLD, ts / 0.3, fsz=60)
         if ts > 0.9:
@@ -477,7 +501,7 @@ def frame(fi):
             if k < 0.3: shake = (int(16 * math.sin(k * 90) * (0.3 - k) / 0.3), 0)
         zoom = 1 + 0.03 * ts / dur
     elif sc == 'levels':
-        i0 = 17; i1 = NC + 7
+        i0 = I0 + 4; i1 = NC + 7
         pmin, pmax = 3390, 3880
         last = TODAY; cp = Cl[-1]
         half = dur / 2
@@ -495,6 +519,7 @@ def frame(fi):
         draw_chart(lay, NC, i0, i1, pmin, pmax, levels=lv, proj=(pts, col, prog), glow_last=False)
         d = ImageDraw.Draw(lay)
         banner(d, W / 2, 200, 'CLOSE ABOVE 3,742?' if bull else 'LOSE 3,567?', col, tt / 0.3, fsz=84, tc=(0, 0, 0) if bull else (255, 255, 255))
+        draw_text_c(d, W / 2, 1180, 'REFERENCE LEVELS · NOT SIGNALS', F('Bold', 34), (255, 255, 255, 180))
         zoom = 1 + 0.03 * ts / dur
     elif sc == 'rule':
         a = ease(ts / 0.3)
@@ -524,32 +549,54 @@ def frame(fi):
             draw_text_c(d, (x0 + x1) / 2, y1 - 98 + oy, mark, F('Black', 42), (0, 0, 0, 255) if ok else (255, 255, 255, 255))
     elif sc == 'cta':
         a = back(ts / 0.35)
-        draw_text_c(d, W / 2, 300, 'SUNDAY: WEEKLY OUTLOOK', F('Black', 54), GOLD + (255,), stroke=4)
-        draw_text_c(d, W / 2, 380, 'REAL OR FAKE?', F('anton', 116), (255, 255, 255, 255), stroke=8)
-        for k, (s_, col) in enumerate([('REAL', GRN), ('FAKE', RED)]):
-            cx = W / 4 + k * W / 2
-            pulse = 1 + 0.05 * math.sin(ts * 9 + k * 3)
-            w2 = 215 * a * pulse; h2 = 115 * a * pulse
-            if w2 > 5:
-                rrect(d, (cx - w2, 660 - h2, cx + w2, 660 + h2), 30, fill=col + (255,))
-                if a > 0.6: draw_text_c(d, cx, 660 - 62, s_, F('anton', 110), (0, 0, 0, 255) if k == 0 else (255, 255, 255, 255))
-        tsub = M[11]['start'] - SC['cta'] + 1.0; tcom = M[12]['start'] - SC['cta']
-        if ts > tsub:
-            b = ease((ts - tsub) / 0.3)
-            rrect(d, (W / 2 - 120, 830, W / 2 + 300, 920), 45, fill=(230, 30, 40, int(255 * b)))
-            draw_text_c(d, W / 2 + 90, 850, 'SUBSCRIBE', F('Black', 52), (255, 255, 255, int(255 * b)))
-            bs = 0.6 + 0.4 * back(min(1, (ts - tsub) / 0.35))
-            bb = BADGE_BIG.resize((int(BADGE_BIG.width * bs), int(BADGE_BIG.height * bs)), Image.LANCZOS)
-            lay.alpha_composite(bb, (int(W / 2 - 230 - bb.width / 2), int(875 - bb.height / 2)))
-            d = ImageDraw.Draw(lay)
-            lb = ease((ts - tsub - 0.6) / 0.3)
-            if lb > 0:
-                rrect(d, (W / 2 - 180, 960, W / 2 + 180, 1040), 40, fill=(255, 255, 255, int(235 * lb)))
-                draw_text_c(d, W / 2, 976, 'LIKE  ♥', ImageFont.truetype(B + 'DejaVuSans-Bold.ttf', 46), (220, 30, 40, int(255 * lb)))
-        if ts > tcom:
-            b = ease((ts - tcom) / 0.3)
-            draw_text_c(d, W / 2, 1090, 'COMMENT ONE WORD', F('Black', 60), GOLD + (int(255 * b),), stroke=4)
-            draw_text_c(d, W / 2, 1170, 'AGREE? OR A DIFFERENT VIEW?', F('Black', 44), (255, 255, 255, int(255 * b)), stroke=3)
+        tsub = M[11]['start'] - SC['cta'] + 0.6; tcom = M[12]['start'] - SC['cta']; tdis = M[13]['start'] - SC['cta'] - 0.1
+        if ts < tdis:
+            draw_text_c(d, W / 2, 300, 'GOLD WEEK · PART 5', F('Black', 50), GOLD + (255,), stroke=4)
+            draw_text_c(d, W / 2, 380, 'REVERSAL OR BOUNCE?', F('anton', 104), (255, 255, 255, 255), stroke=8)
+            for k, (s_, col) in enumerate([('REVERSAL', GRN), ('BOUNCE', RED)]):
+                cx = W / 4 + k * W / 2
+                pulse = 1 + 0.05 * math.sin(ts * 9 + k * 3)
+                w2 = 225 * a * pulse; h2 = 105 * a * pulse
+                if w2 > 5:
+                    rrect(d, (cx - w2, 650 - h2, cx + w2, 650 + h2), 30, fill=col + (255,))
+                    if a > 0.6: draw_text_c(d, cx, 650 - 50, s_, F('anton', 88), (0, 0, 0, 255) if k == 0 else (255, 255, 255, 255))
+            if ts > tsub:
+                b = ease((ts - tsub) / 0.3)
+                rrect(d, (W / 2 - 120, 820, W / 2 + 300, 910), 45, fill=(230, 30, 40, int(255 * b)))
+                draw_text_c(d, W / 2 + 90, 840, 'SUBSCRIBE', F('Black', 52), (255, 255, 255, int(255 * b)))
+                bs = 0.6 + 0.4 * back(min(1, (ts - tsub) / 0.35))
+                bb = BADGE_BIG.resize((int(BADGE_BIG.width * bs), int(BADGE_BIG.height * bs)), Image.LANCZOS)
+                lay.alpha_composite(bb, (int(W / 2 - 230 - bb.width / 2), int(865 - bb.height / 2)))
+                d = ImageDraw.Draw(lay)
+                lb = ease((ts - tsub - 0.6) / 0.3)
+                if lb > 0:
+                    rrect(d, (W / 2 - 330, 950, W / 2 - 20, 1030), 40, fill=(255, 255, 255, int(235 * lb)))
+                    draw_text_c(d, W / 2 - 175, 966, 'LIKE  ♥', ImageFont.truetype(B + 'DejaVuSans-Bold.ttf', 46), (220, 30, 40, int(255 * lb)))
+                sb = ease((ts - tsub - 1.4) / 0.3)
+                if sb > 0:
+                    rrect(d, (W / 2 + 20, 950, W / 2 + 330, 1030), 40, fill=(255, 255, 255, int(235 * sb)))
+                    draw_text_c(d, W / 2 + 175, 966, 'SHARE  ➦', ImageFont.truetype(B + 'DejaVuSans-Bold.ttf', 46), (20, 20, 30, int(255 * sb)))
+            if ts > tcom:
+                b = ease((ts - tcom) / 0.3)
+                draw_text_c(d, W / 2, 1090, 'COMMENT ONE WORD', F('Black', 60), GOLD + (int(255 * b),), stroke=4)
+                draw_text_c(d, W / 2, 1170, 'AGREE? OR A DIFFERENT VIEW?', F('Black', 44), (255, 255, 255, int(255 * b)), stroke=3)
+                # typing comment bubble
+                n = int(max(0, ts - tcom - 0.5) * 8)
+                txt = 'BOUNCE' if int(ts * 0.6) % 2 else 'REVERSAL'
+                rrect(d, (W / 2 - 260, 1240, W / 2 + 260, 1320), 30, fill=(255, 255, 255, int(230 * b)))
+                d.text((W / 2 - 230, 1256), (txt[:min(len(txt), n)] + ('|' if int(ts * 3) % 2 else '')), font=F('Black', 44), fill=(20, 20, 30, int(255 * b)))
+        else:
+            # disclaimer card (Boss: always end with this)
+            b = back((ts - tdis) / 0.35)
+            rrect(d, (W / 2 - 470 * b, 420, W / 2 + 470 * b, 1180), 34, fill=(14, 18, 30, 245), outline=GOLD + (255,), width=6)
+            if b > 0.7:
+                d.ellipse((W / 2 - 55, 470, W / 2 + 55, 580), outline=GOLD + (255,), width=9)
+                draw_text_c(d, W / 2, 487, 'i', F('Black', 76), GOLD + (255,))
+                draw_text_c(d, W / 2, 640, 'EDUCATIONAL VIDEO', F('anton', 100), (255, 255, 255, 255), stroke=4)
+                draw_text_c(d, W / 2, 780, 'NOT FINANCIAL ADVICE', F('anton', 100), YEL + (255,), stroke=4)
+                draw_text_c(d, W / 2, 940, 'Not a buy or sell signal · No guaranteed results', F('Bold', 34), (230, 230, 240, 255))
+                draw_text_c(d, W / 2, 1000, 'Trading involves risk · Do your own research', F('Bold', 34), (230, 230, 240, 255))
+                draw_text_c(d, W / 2, 1080, 'Subscribe · Like · Comment · Share', F('ExtraBold', 40), GOLD + (255,))
     if zoom != 1.0:
         lay = scaled_layer(lay, zoom, W / 2, 760)
     # scene transition: punch-in + flash
