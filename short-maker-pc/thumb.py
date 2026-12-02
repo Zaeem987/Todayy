@@ -61,7 +61,7 @@ def build(Wt, Ht, path):
         img.alpha_composite(bd, (int(Wt / 2 - 250 - bp), 1790 - bp))
         d = ImageDraw.Draw(img)
         d.text((Wt / 2 - 135, 1796), 'GOLD-IQ-AI', font=R.F('Black', 40), fill=(255, 255, 255, 255))
-        d.text((Wt / 2 - 134, 1846), 'XAUUSD · 30 NOV', font=R.F('ExtraBold', 30), fill=(255, 200, 61, 255))
+        d.text((Wt / 2 - 134, 1846), R.DATE_TAG, font=R.F('ExtraBold', 30), fill=(255, 200, 61, 255))
     else:
         R.draw_text_c(d, 265, 50, '3RD RED', R.F('anton', 110), (255, 80, 80, 255), stroke=7)
         R.draw_text_c(d, 265, 185, 'MONTH?', R.F('anton', 110), (255, 255, 255, 255), stroke=7)

@@ -21,6 +21,12 @@ I0 = 50
 MONTHS = [(1, 'SEP'), (22, 'OCT'), (44, 'NOV')]
 MONTH_PCT = [('SEP', '-6.6%'), ('OCT', '-6.9%'), ('NOV', '-5.6%')]
 
+# Ad-safety (Google Ads disapproved 26/27/30 Nov promos for "Unreliable claims"):
+# no ticker, no % moves, no outcome words; disclaimer on screen for the first 3 s.
+# adsafe.py checks every on-screen string before a build.
+DATE_TAG = 'GOLD · 30 NOV'
+INTRO_DISCLAIMER_S = 3.0
+
 # ---------------- fonts ----------------
 def mont(sz, wt='Black'):
     f = ImageFont.truetype(B + 'Montserrat.ttf', sz)
@@ -261,7 +267,7 @@ def header(d, t):
     d.text((140, 50), 'GOLD-IQ-AI', font=f, fill=WHITE + (255,))
     d.text((141, 94), '@GoldIQAI', font=F('SemiBold', 24), fill=(255, 205, 80, 210))
     f2 = F('ExtraBold', 30)
-    s = 'XAUUSD · 30 NOV'
+    s = DATE_TAG
     tw, th, oy = text_size(d, s, f2)
     rrect(d, (W - 60 - tw - 40, 58, W - 60, 114), 28, fill=(255, 255, 255, 30), outline=GOLD + (200,), width=2)
     d.text((W - 60 - tw - 20, 86 - oy - th / 2), s, font=f2, fill=GOLD + (255,))
@@ -269,6 +275,17 @@ def header(d, t):
 def footer(d):
     f = F('SemiBold', 26)
     draw_text_c(d, W / 2, 1838, 'Education only · Not financial advice · AI voice', f, (255, 255, 255, 120))
+
+def intro_disclaimer(d, t):
+    # Clear 'educational only' strip for the first seconds (ad reviewers see it on frame 1).
+    if t >= INTRO_DISCLAIMER_S:
+        return
+    a = 1.0 if t < INTRO_DISCLAIMER_S - 0.3 else (INTRO_DISCLAIMER_S - t) / 0.3
+    f = F('ExtraBold', 34)
+    s = 'EDUCATIONAL ONLY · NOT FINANCIAL ADVICE'
+    tw, th, oy = text_size(d, s, f)
+    rrect(d, (W / 2 - tw / 2 - 30, 140, W / 2 + tw / 2 + 30, 204), 32, fill=(10, 12, 20, int(225 * a)), outline=GOLD + (int(255 * a),), width=3)
+    d.text((W / 2 - tw / 2, 172 - oy - th / 2), s, font=f, fill=(255, 255, 255, int(255 * a)))
 
 def captions(img, t):
     d = ImageDraw.Draw(img)
@@ -620,6 +637,7 @@ def frame(fi):
         sh.putalpha(Image.fromarray(np.minimum(np.array(sh.getchannel('A')), np.array(m))))
         img.alpha_composite(sh, (40, 44))
     footer(d2)
+    intro_disclaimer(d2, t)
     captions(img, t)
     if sc != 'hook' and tin < 0.12:
         fl = Image.new('RGBA', (W, H), (255, 255, 255, int(140 * (1 - tin / 0.12))))

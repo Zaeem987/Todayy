@@ -1,5 +1,5 @@
 """Build the final GoldIQAI Short from the approved Chatterbox clips, fully local.
-usage: python run_all.py <assets dir with clean-01..14.wav + timings.json> <output dir> [tempo|auto]
+usage: python run_all.py <assets dir with clean-01..14.wav + timings.json> <output dir> [tempo|auto] [--allow-unsafe]
 Needs: pillow numpy scipy soundfile imageio-ffmpeg (or FFMPEG env var pointing to ffmpeg)."""
 import os, sys, json, shutil, subprocess
 import soundfile as sf
@@ -8,9 +8,14 @@ B = os.path.join(HERE, 'build'); os.environ['SM_BUILD'] = B
 if 'FFMPEG' not in os.environ:
     import imageio_ffmpeg; os.environ['FFMPEG'] = imageio_ffmpeg.get_ffmpeg_exe()
 FF = os.environ['FFMPEG']
+py = sys.executable
+# Google Ads safety gate (Boss, 2 Dec 2026): never build a Short that repeats the
+# "Unreliable claims" mistakes. --allow-unsafe only for organic-only videos.
+if '--allow-unsafe' not in sys.argv and subprocess.run([py, os.path.join(HERE, 'adsafe.py')]).returncode:
+    sys.exit('Build stopped by adsafe.py: fix the flagged wording first.')
+sys.argv = [a for a in sys.argv if a != '--allow-unsafe']
 src, out = sys.argv[1], sys.argv[2]; os.makedirs(out, exist_ok=True)
 tempo = sys.argv[3] if len(sys.argv) > 3 else 'auto'
-py = sys.executable
 work = os.path.join(HERE, 'work'); shutil.rmtree(work, ignore_errors=True); os.makedirs(work)
 for i in range(14):
     shutil.copy(os.path.join(src, f'clean-{i+1:02d}.wav'), work)
