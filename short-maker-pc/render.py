@@ -78,7 +78,10 @@ if os.path.exists(B + 'words.json'):
 CHUNKS = []
 cur = []
 for wd in WORDS:
-    if cur and (cur[0]['sent'] != wd['sent']):
+    # a negation always starts its own chunk, so "NOT FINANCIAL ADVICE." stays together
+    # ("FINANCIAL ADVICE." alone on screen reads as the opposite)
+    neg = re.sub(r'[^A-Z]', '', wd['w'].upper()) in ('NOT', 'NO', 'NEVER')
+    if cur and (cur[0]['sent'] != wd['sent'] or neg):
         CHUNKS.append(cur); cur = []
     cur.append(wd)
     if len(cur) >= 3 or wd['w'].endswith(('.', ',', '?', ':', '...')):
