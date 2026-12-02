@@ -2,16 +2,16 @@ import os
 """python3 build_from_user_voice.py <dir with clean-01..14.wav + timings.json>"""
 import sys, json, numpy as np, soundfile as sf
 B=os.environ.get('SM_BUILD', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'build')) + os.sep; D=sys.argv[1].rstrip('/')+'/'
-caps=["Gold just JUMPED over 4% in one week!","It even POPPED higher this morning... then FADED.",
-"But zoom out. November is still DOWN over 5%.","That would be the THIRD RED month in a row!",
-"So is this a real REVERSAL... or just a BOUNCE in a downtrend?","Gold is still about 19% below its September HIGH.",
-"And the FED is still expected to HIKE on December 9th.","This FRIDAY, the JOBS report could decide the next move.",
-"Our RULE has not changed: a bounce is NOT confirmation!","BULL test: a close above 3,742. BEAR test: losing 3,567.",
-"Wait for the 15-minute close... then the retest.","Hit SUBSCRIBE and LIKE, and SHARE this with a friend who watches gold!",
-"Now comment one word: REVERSAL or BOUNCE. Agree with me, or see it differently? Tell me why!",
+caps=["Gold SWUNG again today... and traders keep pointing at one thing: JOBS!","So why does a JOBS report move gold? Let's break it down.",
+"STEP one: STRONG jobs data means a STRONG economy.","That gives the FED room to keep RATES high... or HIKE again.",
+"STEP two: higher RATES make cash and bonds pay MORE.","Gold pays NO interest... so holding it costs MORE.",
+"STEP three: higher RATES often LIFT the DOLLAR.","Gold is priced in DOLLARS... so a STRONGER dollar can WEIGH on it.",
+"WEAK jobs data? The chain can run in REVERSE.","JOBS report: this FRIDAY. FED decision: December 9th.",
+"NOBODY knows the numbers in advance... markets can move either way.","Hit SUBSCRIBE and LIKE, and SHARE this with a friend who follows gold!",
+"Comment one word: RATES or DOLLAR. Agree, or see it differently? Tell me why!",
 "This video is for EDUCATION only. It is NOT financial ADVICE."]
-scenes=['hook','hook','low','low','ask','why','why','holiday','notconf','levels','rule','cta','cta','cta']
-gap={"hook":0.12,"low":0.18,"ask":0.22,"why":0.2,"notconf":0.22,"holiday":0.22,"levels":0.22,"rule":0.25,"cta":0.3}
+scenes=['hook','ask','step1','step1','step2','step2','step3','step3','reverse','calendar','either','cta','cta','cta']
+gap={"hook":0.12,"ask":0.2,"step1":0.18,"step2":0.18,"step3":0.18,"reverse":0.22,"calendar":0.22,"either":0.22,"cta":0.3}
 T=json.load(open(D+'timings.json'))
 T=T if isinstance(T,list) else T.get('clips',T)
 sr0=None; out=[]; t=0.25; meta=[]; words=[]
